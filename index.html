@@ -57,7 +57,25 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:10px}
 <div class="row" style="margin-top:12px"><button class="secondary" id="add">＋新增章节</button><button class="secondary" id="save">立即保存</button></div><p class="muted" id="autosave">自动保存：等待编辑</p>
 </section>
 <section class="card">
-<h2>④ AI 小说创作工作台</h2>
+<h2>④ 人物档案</h2>
+<p class="muted">建立主要人物资料，创作章节时可自动带入指令，减少人物性格和关系前后不一致。</p>
+<div class="row"><div><label class="muted">人物姓名</label><input id="charName" placeholder="例如：林越"></div><div><label class="muted">人物身份</label><input id="charRole" placeholder="主角、反派、朋友……"></div></div>
+<label class="muted">性格、目标与能力</label><textarea id="charProfile" placeholder="性格特点、人物目标、特殊能力、弱点、说话习惯……"></textarea>
+<label class="muted">人物关系</label><input id="charRelation" placeholder="与其他人物的关系">
+<button id="addCharacter" style="margin-top:10px">＋保存人物</button>
+<div id="characterList" style="margin-top:12px"><p class="muted">暂时还没有人物档案。</p></div>
+</section>
+<section class="card">
+<h2>⑤ 全书章节大纲</h2>
+<p class="muted">按顺序记录每章的关键事件、冲突和结尾悬念，后续生成章节指令时会自动引用。</p>
+<div class="row"><div><label class="muted">章节编号</label><input id="beatNo" type="number" min="1" value="1"></div><div><label class="muted">章节标题</label><input id="beatTitle" placeholder="例如：暴雨中的来客"></div></div>
+<label class="muted">本章关键事件与冲突</label><textarea id="beatDetail" placeholder="本章发生什么、谁做出选择、冲突如何升级……"></textarea>
+<label class="muted">结尾悬念 / 下一章钩子</label><input id="beatHook" placeholder="留下什么问题让读者继续看？">
+<button id="addBeat" style="margin-top:10px">＋添加到大纲</button>
+<div id="outlineList" style="margin-top:12px"><p class="muted">暂时还没有章节大纲。</p></div>
+</section>
+<section class="card">
+<h2>⑥ AI 小说创作工作台</h2>
 <p class="muted">填写故事核心设定，生成可直接交给 AI 的章节创作指令。设定会随作品保存在本机。</p>
 <label class="muted">小说类型</label><input id="genre" placeholder="例如：科幻末日、都市悬疑、古风言情">
 <label class="muted">故事核心设定</label><textarea id="premise" placeholder="说明故事世界、核心危机和最大悬念……"></textarea>
@@ -71,7 +89,7 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:10px}
 <p class="muted">复制指令交给 AI 写作工具生成正文，再把正文添加到下方章节编辑区。</p>
 </section>
 <section class="card">
-<h2>⑤ 导出给番茄作家助手</h2>
+<h2>⑦ 导出给番茄作家助手</h2>
 <div class="notice">当前版本可以自动整理和导出章节，但不能在 iPhone 上未经番茄官方接口授权就自动登录、操作或写入番茄账号。导出后可在番茄作家助手中逐章导入/粘贴并保存草稿；不会自动发布。</div>
 <div class="row" style="margin-top:12px"><button id="alltxt">导出整本 TXT</button><button id="alljson" class="secondary">导出章节备份 JSON</button></div>
 <div id="exportList" style="margin-top:12px"></div>
@@ -80,11 +98,11 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:10px}
 <footer>小说全自动创作助手 · 本地处理测试版 0.1</footer>
 </main>
 <script>
-let chapters=[];let saveTimer=null;let filterText='';
+let chapters=[];let characters=[];let outlineItems=[];let saveTimer=null;let filterText='';
 const $=id=>document.getElementById(id);
 const settingIds=['genre','premise','protagonist','world','outline','chapterNo','wordCount','chapterPlan'];
 function setStatus(s){$('status').textContent=s}
-function persist(show=true){try{localStorage.setItem('novel-helper-v01',JSON.stringify({book:$('book').value,chapters,settings:Object.fromEntries(settingIds.map(id=>[id,$(id).value]))}));$('autosave').textContent='自动保存：已保存到本机 '+new Date().toLocaleTimeString();if(show)setStatus('已保存到本机浏览器。建议定期导出 JSON 备份。')}catch(e){$('autosave').textContent='自动保存失败，请立即导出 JSON 备份。';if(show)setStatus('本机保存失败，请导出 JSON 备份。')}}
+function persist(show=true){try{localStorage.setItem('novel-helper-v01',JSON.stringify({book:$('book').value,chapters,characters,outlineItems,settings:Object.fromEntries(settingIds.map(id=>[id,$(id).value]))}));$('autosave').textContent='自动保存：已保存到本机 '+new Date().toLocaleTimeString();if(show)setStatus('已保存到本机浏览器。建议定期导出 JSON 备份。')}catch(e){$('autosave').textContent='自动保存失败，请立即导出 JSON 备份。';if(show)setStatus('本机保存失败，请导出 JSON 备份。')}}
 function queueSave(){ $('autosave').textContent='自动保存：正在等待…';clearTimeout(saveTimer);saveTimer=setTimeout(()=>persist(false),700); }
 function decode(buf){try{return new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(e){try{return new TextDecoder('gb18030').decode(buf)}catch(e2){return new TextDecoder().decode(buf)}}}
 function isHeading(line,strict){
@@ -150,6 +168,51 @@ $('paste').onclick=()=>{$('pastebox').hidden=!$('pastebox').hidden};
 $('parseText').onclick=()=>parse($('raw').value);
 $('add').onclick=()=>{chapters.push({title:'第'+(chapters.length+1)+'章',body:''});render();queueSave()};
 $('save').onclick=()=>persist(true);
+function renderCharacters(){
+ const host=$('characterList');host.innerHTML='';
+ if(!characters.length){host.innerHTML='<p class="muted">暂时还没有人物档案。</p>';return}
+ characters.forEach((c,i)=>{
+  const card=document.createElement('div');card.className='chapter';
+  const top=document.createElement('div');top.className='chaptertop';
+  const name=document.createElement('strong');name.textContent=c.name+' · '+(c.role||'未填写身份');
+  const del=document.createElement('button');del.className='danger';del.textContent='删除';del.onclick=()=>{if(confirm('删除人物档案？')){characters.splice(i,1);renderCharacters();queueSave()}};
+  top.append(name,del);card.append(top);
+  const profile=document.createElement('p');profile.className='muted';profile.textContent=c.profile||'未填写人物设定';
+  const relation=document.createElement('p');relation.className='muted';relation.textContent='人物关系：'+(c.relation||'未填写');
+  card.append(profile,relation);host.append(card);
+ });
+}
+function renderOutline(){
+ const host=$('outlineList');host.innerHTML='';
+ if(!outlineItems.length){host.innerHTML='<p class="muted">暂时还没有章节大纲。</p>';return}
+ outlineItems.forEach((b,i)=>{
+  const card=document.createElement('div');card.className='chapter';
+  const top=document.createElement('div');top.className='chaptertop';
+  const title=document.createElement('strong');title.textContent='第'+b.no+'章 '+(b.title||'未命名');
+  const del=document.createElement('button');del.className='danger';del.textContent='删除';del.onclick=()=>{if(confirm('删除这条大纲？')){outlineItems.splice(i,1);renderOutline();queueSave()}};
+  top.append(title,del);card.append(top);
+  const detail=document.createElement('p');detail.className='muted';detail.textContent=b.detail||'未填写剧情';
+  const hook=document.createElement('p');hook.className='muted';hook.textContent='结尾钩子：'+(b.hook||'未填写');
+  card.append(detail,hook);host.append(card);
+ });
+}
+$('addCharacter').onclick=()=>{
+ const name=$('charName').value.trim();
+ if(!name){alert('请先填写人物姓名。');return}
+ characters.push({name,role:$('charRole').value.trim(),profile:$('charProfile').value.trim(),relation:$('charRelation').value.trim()});
+ ['charName','charRole','charProfile','charRelation'].forEach(id=>$(id).value='');
+ renderCharacters();queueSave();
+};
+$('addBeat').onclick=()=>{
+ const no=$('beatNo').value||String(outlineItems.length+1);
+ const title=$('beatTitle').value.trim();
+ const detail=$('beatDetail').value.trim();
+ if(!title&&!detail){alert('请填写章节标题或关键事件。');return}
+ outlineItems.push({no,title,detail,hook:$('beatHook').value.trim()});
+ $('beatNo').value=String(Number(no)+1);
+ ['beatTitle','beatDetail','beatHook'].forEach(id=>$(id).value='');
+ renderOutline();queueSave();
+};
 $('makePrompt').onclick=()=>{
  const n=$('chapterNo').value||'1';
  $('promptOutput').value=[
@@ -158,10 +221,12 @@ $('makePrompt').onclick=()=>{
  '小说类型：'+($('genre').value||'请根据设定判断'),
  '故事核心设定：'+($('premise').value||'待补充'),
  '主角设定：'+($('protagonist').value||'待补充'),
+ '人物档案：'+(characters.length?characters.map(c=>c.name+'（'+c.role+'）：'+c.profile+'；关系：'+c.relation).join('\\n'):'暂无独立人物档案'),
  '世界观与规则：'+($('world').value||'待补充'),
  '全书主线：'+($('outline').value||'待补充'),
  '本次任务：创作第'+n+'章，目标约'+$('wordCount').value+'字。',
  '本章剧情要求：'+($('chapterPlan').value||'承接前文，推进主线并制造有效冲突'),
+ '已规划的大纲：'+(outlineItems.length?outlineItems.map(b=>'第'+b.no+'章 '+b.title+'：'+b.detail+'；结尾：'+b.hook).join('\\n'):'暂无大纲，请合理规划'),
  '写作要求：人物行为符合既定性格；情节因果清晰；场景具体、有画面感；对话自然；避免重复、注水和套路化表达；不要擅自改动既定设定；章节结尾留下推动阅读的悬念。',
  '只输出章节标题和小说正文，不要解释创作过程。'
  ].join('\n\n');
@@ -175,7 +240,7 @@ $('copyPrompt').onclick=async()=>{
 };
 $('alltxt').onclick=()=>{if(!chapters.length)return alert('请先导入章节');let out=chapters.map(c=>c.title+'\n\n'+c.body).join('\n\n\n');download(($('book').value||'小说')+'_整理稿.txt','\ufeff'+out)};
 $('alljson').onclick=()=>{download(($('book').value||'小说')+'_章节备份.json',JSON.stringify({book:$('book').value,chapters},null,2),'application/json;charset=utf-8')};
-try{const old=JSON.parse(localStorage.getItem('novel-helper-v01')||'null');if(old){$('book').value=old.book||'';chapters=old.chapters||[];if(old.settings)settingIds.forEach(id=>{if(old.settings[id]!==undefined)$(id).value=old.settings[id]});render();$('autosave').textContent='自动保存：已恢复本机上次保存的内容';setStatus('已恢复上次本机保存的内容。')}}catch(e){}
+try{const old=JSON.parse(localStorage.getItem('novel-helper-v01')||'null');if(old){$('book').value=old.book||'';chapters=old.chapters||[];characters=old.characters||[];outlineItems=old.outlineItems||[];renderCharacters();renderOutline();if(old.settings)settingIds.forEach(id=>{if(old.settings[id]!==undefined)$(id).value=old.settings[id]});render();$('autosave').textContent='自动保存：已恢复本机上次保存的内容';setStatus('已恢复上次本机保存的内容。')}}catch(e){}
 </script>
 <script>
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
