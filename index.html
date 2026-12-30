@@ -158,6 +158,7 @@ function updateProgress(){
  chapters.forEach(c=>{const s=c.submitStatus||'未处理';counts[counts[s]!==undefined?s:'未处理']++});
  const done=counts['已粘贴']+counts['已存草稿']+counts['已发布'];
  $('submissionProgress').textContent='投稿进度：'+done+'/'+chapters.length+' 章已开始处理｜未处理 '+counts['未处理']+' · 已粘贴 '+counts['已粘贴']+' · 已存草稿 '+counts['已存草稿']+' · 已发布 '+counts['已发布'];
+ refreshSubmissionDashboard();
 }
 async function copyText(value,success){
  if(!value||!value.trim()){alert('这一项内容为空，无法复制。');return}
