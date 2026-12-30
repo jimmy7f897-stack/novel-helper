@@ -221,12 +221,12 @@ $('makePrompt').onclick=()=>{
  '小说类型：'+($('genre').value||'请根据设定判断'),
  '故事核心设定：'+($('premise').value||'待补充'),
  '主角设定：'+($('protagonist').value||'待补充'),
- '人物档案：'+(characters.length?characters.map(c=>c.name+'（'+c.role+'）：'+c.profile+'；关系：'+c.relation).join('\\n'):'暂无独立人物档案'),
+ '人物档案：'+(characters.length?characters.map(c=>c.name+'（'+c.role+'）：'+c.profile+'；关系：'+c.relation).join('\n'):'暂无独立人物档案'),
  '世界观与规则：'+($('world').value||'待补充'),
  '全书主线：'+($('outline').value||'待补充'),
  '本次任务：创作第'+n+'章，目标约'+$('wordCount').value+'字。',
  '本章剧情要求：'+($('chapterPlan').value||'承接前文，推进主线并制造有效冲突'),
- '已规划的大纲：'+(outlineItems.length?outlineItems.map(b=>'第'+b.no+'章 '+b.title+'：'+b.detail+'；结尾：'+b.hook).join('\\n'):'暂无大纲，请合理规划'),
+ '已规划的大纲：'+(outlineItems.length?outlineItems.map(b=>'第'+b.no+'章 '+b.title+'：'+b.detail+'；结尾：'+b.hook).join('\n'):'暂无大纲，请合理规划'),
  '写作要求：人物行为符合既定性格；情节因果清晰；场景具体、有画面感；对话自然；避免重复、注水和套路化表达；不要擅自改动既定设定；章节结尾留下推动阅读的悬念。',
  '只输出章节标题和小说正文，不要解释创作过程。'
  ].join('\n\n');
