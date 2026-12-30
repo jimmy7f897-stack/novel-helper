@@ -95,7 +95,16 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:10px}
 <textarea id="checkReport" readonly placeholder="点击“检查整本小说”后，这里会显示检查结果。" style="margin-top:10px;min-height:190px"></textarea>
 </section>
 <section class="card">
-<h2>⑧ 导出给番茄作家助手</h2>
+<h2>⑧ 投稿总览与批量整理</h2>
+<p class="muted">集中查看章节投稿进度，检查章节编号，并复制或导出适合逐章粘贴的整理稿。</p>
+<div id="submissionDashboard" class="notice">尚无章节投稿数据。</div>
+<div class="row" style="margin-top:10px"><button id="checkNumbers" class="secondary">检查章节编号</button><button id="copyAllTitles" class="secondary">复制全部标题</button></div>
+<div class="row" style="margin-top:8px"><button id="copyAllChapters">复制整本（标题＋正文）</button><button id="exportSubmitTxt" class="secondary">导出投稿整理版 TXT</button></div>
+<textarea id="numberReport" readonly placeholder="章节编号检查结果会显示在这里。" style="margin-top:10px;min-height:110px"></textarea>
+<p class="muted">整本复制适合备份或分段处理；番茄作家助手仍建议逐章粘贴并确认保存，避免单次文本过长或误覆盖。</p>
+</section>
+<section class="card">
+<h2>⑨ 导出给番茄作家助手</h2>
 <div class="notice">当前版本可以自动整理和导出章节，但不能在 iPhone 上未经番茄官方接口授权就自动登录、操作或写入番茄账号。导出后可在番茄作家助手中逐章导入/粘贴并保存草稿；不会自动发布。</div>
 <div class="row" style="margin-top:12px"><button id="alltxt">导出整本 TXT</button><button id="alljson" class="secondary">导出完整作品备份 JSON</button></div>
 <label class="muted" style="display:block;margin-top:12px">恢复完整作品备份（JSON）</label>
@@ -171,10 +180,11 @@ function render(){
   const actions=document.createElement('div');actions.className='row';actions.style.marginTop='9px';
   const copyTitle=document.createElement('button');copyTitle.className='secondary';copyTitle.textContent='复制标题';copyTitle.onclick=()=>copyText(chapters[i].title,'章节标题已复制');
   const copyBody=document.createElement('button');copyBody.textContent='复制正文';copyBody.onclick=()=>copyText(chapters[i].body,'章节正文已复制');
+  const copyBoth=document.createElement('button');copyBoth.className='secondary';copyBoth.textContent='复制本章';copyBoth.onclick=()=>copyText((chapters[i].title||'')+'\n\n'+(chapters[i].body||''),'本章标题和正文已复制');
   const status=document.createElement('select');status.setAttribute('aria-label','投稿状态');
   ['未处理','已粘贴','已存草稿','已发布'].forEach(s=>{const o=document.createElement('option');o.value=s;o.textContent='投稿状态：'+s;status.append(o)});
   status.value=c.submitStatus||'未处理';status.onchange=()=>{chapters[i].submitStatus=status.value;updateProgress();queueSave()};
-  actions.append(copyTitle,copyBody,status);
+  actions.append(copyTitle,copyBody,copyBoth,status);
   const meta=document.createElement('small');meta.textContent='约 '+c.body.replace(/\s/g,'').length+' 字';body.addEventListener('input',()=>meta.textContent='约 '+body.value.replace(/\s/g,'').length+' 字');
   el.append(title,body,meta,actions);host.append(el);
  });
@@ -304,6 +314,48 @@ $('copyCheck').onclick=async()=>{
  catch(e){$('checkReport').focus();$('checkReport').select();setStatus('请长按选中检查报告并复制。')}
 };
 $('alltxt').onclick=()=>{if(!chapters.length)return alert('请先导入章节');let out=chapters.map(c=>c.title+'\n\n'+c.body).join('\n\n\n');download(($('book').value||'小说')+'_整理稿.txt','\ufeff'+out)};
+
+function chapterNumber(title){
+ const m=String(title||'').trim().match(/^第\\s*([0-9０-９一二三四五六七八九十百千万零〇两]+)\\s*章/);
+ if(!m)return null;
+ const raw=m[1];
+ if(/[0-9０-９]/.test(raw))return Number(raw.replace(/[０-９]/g,ch=>String(ch.charCodeAt(0)-0xFF10)));
+ const d={'零':0,'〇':0,'一':1,'二':2,'两':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};
+ let total=0,section=0;
+ for(const ch of raw){if(ch==='百'){section=(section||1)*100;total+=section;section=0}else if(ch==='十'){section=(section||1)*10;total+=section;section=0}else if(d[ch]!==undefined)section=d[ch];else return null}
+ return total+section;
+}
+function refreshSubmissionDashboard(){
+ const c={'未处理':0,'已粘贴':0,'已存草稿':0,'已发布':0};
+ chapters.forEach(x=>{const s=x.submitStatus||'未处理';c[c[s]===undefined?'未处理':s]++});
+ const total=chapters.length,done=c['已粘贴']+c['已存草稿']+c['已发布'];
+ $('submissionDashboard').textContent=total?'投稿总览：'+total+' 章｜已处理 '+done+' 章（'+Math.round(done/total*100)+'%）\\n未处理 '+c['未处理']+' · 已粘贴 '+c['已粘贴']+' · 已存草稿 '+c['已存草稿']+' · 已发布 '+c['已发布']:'尚无章节投稿数据。';
+}
+$('checkNumbers').onclick=()=>{
+ const lines=['章节编号检查报告','总章节数：'+chapters.length,''];
+ if(!chapters.length){lines.push('请先导入或新增章节。');$('numberReport').value=lines.join('\\n');return}
+ const nums=chapters.map(x=>chapterNumber(x.title));
+ const recognized=nums.filter(x=>x!==null).length;
+ if(!recognized)lines.push('未识别到标准“第X章”格式标题。');
+ else if(recognized!==chapters.length)lines.push('有 '+(chapters.length-recognized)+' 章标题不是标准“第X章”格式，建议人工确认。');
+ const seen=new Map();nums.forEach((n,i)=>{if(n!==null){if(seen.has(n))lines.push('重复编号：第'+n+'章（列表第'+(seen.get(n)+1)+'章与第'+(i+1)+'章）');else seen.set(n,i)}});
+ const known=nums.map((n,i)=>({n,i})).filter(x=>x.n!==null);
+ for(let i=1;i<known.length;i++)if(known[i].n!==known[i-1].n+1)lines.push('编号不连续：列表第'+(known[i-1].i+1)+'章为第'+known[i-1].n+'章，列表第'+(known[i].i+1)+'章为第'+known[i].n+'章。');
+ if(recognized===chapters.length&&known.length===chapters.length&&lines.length===3)lines.push('编号连续，未发现重复编号。');
+ lines.push('提示：序章、番外、楔子等非数字章节需要人工确认。');
+ $('numberReport').value=lines.join('\\n');
+};
+$('copyAllTitles').onclick=()=>{if(!chapters.length)return alert('请先导入章节。');copyText(chapters.map((c,i)=>(c.title||('未命名章节 '+(i+1))).trim()).join('\\n'),'全部章节标题已复制')};
+$('copyAllChapters').onclick=()=>{
+ if(!chapters.length)return alert('请先导入章节。');
+ const out=chapters.map((c,i)=>(c.title||('第'+(i+1)+'章'))+'\\n\\n'+(c.body||'')).join('\\n\\n'+'—'.repeat(24)+'\\n\\n');
+ copyText(out,'整本章节内容已复制');
+};
+$('exportSubmitTxt').onclick=()=>{
+ if(!chapters.length)return alert('请先导入章节。');
+ const out=chapters.map((c,i)=>'【'+(i+1)+'】 '+(c.title||'未命名章节')+'\\n投稿状态：'+(c.submitStatus||'未处理')+'\\n\\n'+(c.body||'（正文为空）')).join('\\n\\n'+'='.repeat(28)+'\\n\\n');
+ download(($('book').value||'小说')+'_投稿整理版.txt','\\ufeff作品：'+($('book').value||'未命名')+'\\n章节总数：'+chapters.length+'\\n\\n'+out);
+};
 $('alljson').onclick=()=>{persist(false);const backup={format:'novel-helper-backup',version:2,exportedAt:new Date().toISOString(),book:$('book').value,chapters,characters,outlineItems,settings:Object.fromEntries(settingIds.map(id=>[id,$(id).value]))};download(($('book').value||'小说')+'_完整作品备份.json',JSON.stringify(backup,null,2),'application/json;charset=utf-8')};
 $('restoreBackup').onclick=async()=>{
  const file=$('backupFile').files[0];if(!file){alert('请先选择之前导出的 JSON 备份文件。');return}
