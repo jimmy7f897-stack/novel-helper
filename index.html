@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="小说助手">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>小说全自动创作助手｜测试版</title>
+<title>小说创作与投稿整理助手｜本地版</title>
 <style>
 :root{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:#172033;background:#f4f6fa}
 *{box-sizing:border-box}body{margin:0;padding:0 0 34px}
@@ -51,7 +51,7 @@ input,textarea,select{font-size:16px}
 </style>
 </head>
 <body>
-<header><h1>小说全自动创作助手</h1><p>iPhone 测试版 · 整本导入 · 自动分章 · 逐章检查 · 草稿导出</p></header>
+<header><h1>小说创作与投稿整理助手</h1><p>iPhone 测试版 · 整本导入 · 自动分章 · 逐章检查 · 草稿导出</p></header>
 <main>
 <section class="card">
 <h2>① 导入整本小说</h2>
@@ -131,7 +131,7 @@ input,textarea,select{font-size:16px}
 <div id="exportList" style="margin-top:12px"></div>
 <p class="muted">提示：备份提醒记录的是你点击导出操作的时间，不代表 iOS 已确认文件保存成功。请在“文件”App 中确认文件确实存在。建议每次重要写作后备份，并至少每 7 天备份一次。</p>
 </section>
-<footer>小说全自动创作助手 · 本地处理测试版 0.1</footer>
+<footer>小说创作与投稿整理助手 · 本地处理版 0.2</footer>
 </main>
 <script>
 let chapters=[];let characters=[];let outlineItems=[];let saveTimer=null;let filterText='';
@@ -233,7 +233,12 @@ $('parse').onclick=async()=>{
 };
 $('paste').onclick=()=>{$('pastebox').hidden=!$('pastebox').hidden};
 $('parseText').onclick=()=>parse($('raw').value);
-$('add').onclick=()=>{chapters.push({title:'第'+(chapters.length+1)+'章',body:'',submitStatus:'未处理'});render();queueSave()};
+$('add').onclick=()=>{
+ const nums=chapters.map(c=>chapterNumber(c.title)).filter(n=>n!==null);
+ const next=nums.length?Math.max(...nums)+1:(Math.max(1,Number($('start').value)||1)+chapters.length);
+ chapters.push({title:'第'+next+'章',body:'',submitStatus:'未处理'});
+ render();queueSave();
+};
 $('save').onclick=()=>persist(true);
 function renderCharacters(){
  const host=$('characterList');host.innerHTML='';
@@ -285,12 +290,12 @@ $('makePrompt').onclick=()=>{
  const n=$('chapterNo').value||'1';
  const contextLimit=Math.max(0,Math.min(3,Number($('contextCount').value)||0));
  const targetNo=Number(n)||1;
- const numbered=chapters.map((ch,index)=>({ch,index,match:(ch.title||'').match(/^第\s*([0-9０-９]+)\s*章/)}));
+ const numbered=chapters.map((ch,index)=>({ch,index,number:chapterNumber(ch.title)}));
  let previous=[];
  if(contextLimit>0){
-  if(numbered.some(x=>x.match)){
-   previous=numbered.filter(x=>x.match&&Number(x.match[1].replace(/[０-９]/g,d=>String(d.charCodeAt(0)-0xFF10)))<targetNo)
-     .sort((a,b)=>Number(a.match[1])-Number(b.match[1])).slice(-contextLimit);
+  if(numbered.some(x=>x.number!==null)){
+   previous=numbered.filter(x=>x.number!==null&&x.number<targetNo)
+     .sort((a,b)=>a.number-b.number).slice(-contextLimit);
   }else{
    previous=numbered.filter(x=>x.index<Math.max(0,targetNo-1)).slice(-contextLimit);
   }
@@ -368,10 +373,16 @@ function chapterNumber(title){
  if(!m)return null;
  const raw=m[1];
  if(/[0-9０-９]/.test(raw))return Number(raw.replace(/[０-９]/g,ch=>String(ch.charCodeAt(0)-0xFF10)));
- const d={'零':0,'〇':0,'一':1,'二':2,'两':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};
- let total=0,section=0;
- for(const ch of raw){if(ch==='百'){section=(section||1)*100;total+=section;section=0}else if(ch==='十'){section=(section||1)*10;total+=section;section=0}else if(d[ch]!==undefined)section=d[ch];else return null}
- return total+section;
+ const digits={'零':0,'〇':0,'一':1,'二':2,'两':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};
+ let total=0,section=0,number=0;
+ for(const ch of raw){
+  if(digits[ch]!==undefined){number=digits[ch];continue}
+  const unit={'十':10,'百':100,'千':1000,'万':10000}[ch];
+  if(!unit)return null;
+  if(unit===10000){total+=(section+number||1)*unit;section=0;number=0}
+  else{section+=(number||1)*unit;number=0}
+ }
+ return total+section+number;
 }
 function refreshSubmissionDashboard(){
  const c={'未处理':0,'已粘贴':0,'已存草稿':0,'已发布':0};
