@@ -48,13 +48,22 @@ input,textarea,select{font-size:16px}
  .chapter textarea{min-height:140px}
  textarea{min-height:130px}
 }
+
+/* 简洁模式：高级功能默认收起，按需展开 */
+details.card{padding:0;overflow:hidden}
+details.card>summary{list-style:none;cursor:pointer;padding:16px;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:54px}
+details.card>summary::-webkit-details-marker{display:none}
+details.card>summary::after{content:'＋';font-size:20px;font-weight:400;color:#64748b}
+details.card[open]>summary::after{content:'－'}
+details.card>.fold-content{padding:0 16px 16px}
+@media(max-width:520px){details.card>summary{padding:15px 13px}details.card>.fold-content{padding:0 13px 13px}}
 </style>
 </head>
 <body>
-<header><h1>小说创作与投稿整理助手</h1><p>iPhone 测试版 · 整本导入 · 自动分章 · 逐章检查 · 草稿导出</p></header>
+<header><h1>小说创作与投稿整理助手</h1><p>手机简洁版 · 导入小说 · 管理章节 · AI 创作 · 投稿整理</p></header>
 <main>
 <section class="card">
-<h2>① 导入整本小说</h2>
+<h2>导入小说</h2>
 <p class="muted">支持 TXT 文件。建议章节标题单独成行，例如“第一章 初遇”“第十二章 夜雨”或“第1章”。文件只在当前设备浏览器中处理。</p>
 <input id="file" type="file" accept=".txt,text/plain">
 <div class="row" style="margin-top:10px"><button id="parse">导入并自动分章</button><button class="secondary" id="paste">粘贴文本</button></div>
@@ -62,18 +71,18 @@ input,textarea,select{font-size:16px}
 <div id="status" class="status"></div>
 </section>
 <section class="card">
-<h2>② 作品信息</h2>
+<h2>作品信息</h2>
 <label class="muted">作品名称</label><input id="book" placeholder="输入小说书名">
 <div class="row" style="margin-top:10px"><div><label class="muted">章节起始编号</label><input id="start" type="number" min="1" value="1"></div><div><label class="muted">分章规则</label><select id="rule"><option value="auto">自动识别常见中文章节标题</option><option value="strict">仅识别“第X章”格式</option></select></div></div>
 </section>
 <section class="card">
-<div class="chaptertop"><h2 style="margin:0">③ 章节检查与编辑</h2><span class="tag" id="count">0 章</span></div><input id="filter" placeholder="搜索章节标题或正文…" style="margin:0 0 10px">
+<div class="chaptertop"><h2 style="margin:0">章节管理</h2><span class="tag" id="count">0 章</span></div><input id="filter" placeholder="搜索章节标题或正文…" style="margin:0 0 10px">
 <p class="muted">每章可单独复制标题和正文，粘贴到番茄作家助手。完成后标记投稿状态，系统会自动统计进度。</p><div class="notice" id="submissionProgress" style="margin:10px 0">投稿进度：尚无章节</div>
 <div id="chapters"><p class="muted">尚未导入章节。</p></div>
 <div class="row" style="margin-top:12px"><button class="secondary" id="add">＋新增章节</button><button class="secondary" id="save">立即保存</button></div><p class="muted" id="autosave">自动保存：等待编辑</p>
 </section>
 <section class="card">
-<h2>④ 人物档案</h2>
+<h2>人物档案</h2>
 <p class="muted">建立主要人物资料，创作章节时可自动带入指令，减少人物性格和关系前后不一致。</p>
 <div class="row"><div><label class="muted">人物姓名</label><input id="charName" placeholder="例如：林越"></div><div><label class="muted">人物身份</label><input id="charRole" placeholder="主角、反派、朋友……"></div></div>
 <label class="muted">性格、目标与能力</label><textarea id="charProfile" placeholder="性格特点、人物目标、特殊能力、弱点、说话习惯……"></textarea>
@@ -82,7 +91,7 @@ input,textarea,select{font-size:16px}
 <div id="characterList" style="margin-top:12px"><p class="muted">暂时还没有人物档案。</p></div>
 </section>
 <section class="card">
-<h2>⑤ 全书章节大纲</h2>
+<h2>全书大纲</h2>
 <p class="muted">按顺序记录每章的关键事件、冲突和结尾悬念，后续生成章节指令时会自动引用。</p>
 <div class="row"><div><label class="muted">章节编号</label><input id="beatNo" type="number" min="1" value="1"></div><div><label class="muted">章节标题</label><input id="beatTitle" placeholder="例如：暴雨中的来客"></div></div>
 <label class="muted">本章关键事件与冲突</label><textarea id="beatDetail" placeholder="本章发生什么、谁做出选择、冲突如何升级……"></textarea>
@@ -91,7 +100,7 @@ input,textarea,select{font-size:16px}
 <div id="outlineList" style="margin-top:12px"><p class="muted">暂时还没有章节大纲。</p></div>
 </section>
 <section class="card">
-<h2>⑥ AI 小说创作工作台</h2>
+<h2>AI 创作工作台</h2>
 <p class="muted">填写故事核心设定，生成可直接交给 AI 的章节创作指令。设定会随作品保存在本机。</p>
 <label class="muted">小说类型</label><input id="genre" placeholder="例如：科幻末日、都市悬疑、古风言情">
 <label class="muted">故事核心设定</label><textarea id="premise" placeholder="说明故事世界、核心危机和最大悬念……"></textarea>
@@ -106,13 +115,13 @@ input,textarea,select{font-size:16px}
 <p class="muted">复制指令交给 AI 写作工具生成正文，再把正文添加到下方章节编辑区。</p>
 </section>
 <section class="card">
-<h2>⑦ 章节质量检查</h2>
+<h2>章节质量检查</h2>
 <p class="muted">快速检查章节是否为空、篇幅是否异常、标题是否重复，以及是否缺少大纲。这里只做规则检查，不会冒充 AI 理解剧情。</p>
 <div class="row"><button id="runCheck">检查整本小说</button><button class="secondary" id="copyCheck">复制检查报告</button></div>
 <textarea id="checkReport" readonly placeholder="点击“检查整本小说”后，这里会显示检查结果。" style="margin-top:10px;min-height:190px"></textarea>
 </section>
 <section class="card">
-<h2>⑧ 投稿总览与批量整理</h2>
+<h2>投稿总览与批量整理</h2>
 <p class="muted">集中查看章节投稿进度，检查章节编号，并复制或导出适合逐章粘贴的整理稿。</p>
 <div id="submissionDashboard" class="notice">尚无章节投稿数据。</div>
 <div class="row" style="margin-top:10px"><button id="checkNumbers" class="secondary">检查章节编号</button><button id="copyAllTitles" class="secondary">复制全部标题</button></div>
@@ -121,7 +130,7 @@ input,textarea,select{font-size:16px}
 <p class="muted">整本复制适合备份或分段处理；番茄作家助手仍建议逐章粘贴并确认保存，避免单次文本过长或误覆盖。</p>
 </section>
 <section class="card">
-<h2>⑨ 导出给番茄作家助手</h2>
+<h2>导出与备份</h2>
 <div class="notice">当前版本可以自动整理和导出章节，但不能在 iPhone 上未经番茄官方接口授权就自动登录、操作或写入番茄账号。导出后可在番茄作家助手中逐章导入/粘贴并保存草稿；不会自动发布。</div>
 <div id="backupReminder" class="notice" style="margin-top:10px">备份提醒：正在检查上次导出时间……</div>
 <div class="row" style="margin-top:12px"><button id="alltxt">导出整本 TXT</button><button id="alljson" class="secondary">导出完整作品备份 JSON</button></div>
@@ -136,6 +145,17 @@ input,textarea,select{font-size:16px}
 <script>
 let chapters=[];let characters=[];let outlineItems=[];let saveTimer=null;let filterText='';
 const $=id=>document.getElementById(id);
+// 将不常用的高级功能折叠起来，保留原有控件 ID 与全部功能逻辑。
+[...document.querySelectorAll('main > section.card')].forEach((card,index)=>{
+ if(index<3)return;
+ const heading=card.querySelector('h2');
+ if(!heading)return;
+ const details=document.createElement('details');details.className='card';
+ const summary=document.createElement('summary');summary.textContent=heading.textContent;
+ const content=document.createElement('div');content.className='fold-content';
+ [...card.childNodes].forEach(node=>{if(node!==heading)content.appendChild(node)});
+ details.append(summary,content);card.replaceWith(details);
+});
 const settingIds=['start','rule','genre','premise','protagonist','world','outline','chapterNo','wordCount','contextCount','chapterPlan','promptOutput'];
 function setStatus(s){$('status').textContent=s}
 function persist(show=true){try{localStorage.setItem('novel-helper-v01',JSON.stringify({book:$('book').value,chapters,characters,outlineItems,settings:Object.fromEntries(settingIds.map(id=>[id,$(id).value]))}));$('autosave').textContent='自动保存：已保存到本机 '+new Date().toLocaleTimeString();if(show)setStatus('已保存到本机浏览器。建议定期导出 JSON 备份。')}catch(e){$('autosave').textContent='自动保存失败，请立即导出 JSON 备份。';if(show)setStatus('本机保存失败，请导出 JSON 备份。')}}
