@@ -89,7 +89,13 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:10px}
 <p class="muted">复制指令交给 AI 写作工具生成正文，再把正文添加到下方章节编辑区。</p>
 </section>
 <section class="card">
-<h2>⑦ 导出给番茄作家助手</h2>
+<h2>⑦ 章节质量检查</h2>
+<p class="muted">快速检查章节是否为空、篇幅是否异常、标题是否重复，以及是否缺少大纲。这里只做规则检查，不会冒充 AI 理解剧情。</p>
+<div class="row"><button id="runCheck">检查整本小说</button><button class="secondary" id="copyCheck">复制检查报告</button></div>
+<textarea id="checkReport" readonly placeholder="点击“检查整本小说”后，这里会显示检查结果。" style="margin-top:10px;min-height:190px"></textarea>
+</section>
+<section class="card">
+<h2>⑧ 导出给番茄作家助手</h2>
 <div class="notice">当前版本可以自动整理和导出章节，但不能在 iPhone 上未经番茄官方接口授权就自动登录、操作或写入番茄账号。导出后可在番茄作家助手中逐章导入/粘贴并保存草稿；不会自动发布。</div>
 <div class="row" style="margin-top:12px"><button id="alltxt">导出整本 TXT</button><button id="alljson" class="secondary">导出完整作品备份 JSON</button></div>
 <label class="muted" style="display:block;margin-top:12px">恢复完整作品备份（JSON）</label>
@@ -240,6 +246,44 @@ $('copyPrompt').onclick=async()=>{
  if(!v){alert('请先生成创作指令。');return}
  try{await navigator.clipboard.writeText(v);setStatus('创作指令已复制。')}
  catch(e){$('promptOutput').focus();$('promptOutput').select();setStatus('请长按选中文本并复制。')}
+};
+$('runCheck').onclick=()=>{
+ const lines=[];
+ const totalChars=chapters.reduce((n,x)=>n+(x.body||'').replace(/\\s/g,'').length,0);
+ lines.push('小说检查报告');
+ lines.push('作品：'+($('book').value.trim()||'未命名'));
+ lines.push('章节：'+chapters.length+' 章｜正文约 '+totalChars+' 字');
+ lines.push('');
+ if(!chapters.length)lines.push('⚠ 尚未导入章节，请先导入或新增章节。');
+ const titleMap=new Map();
+ chapters.forEach((ch,i)=>{
+  const title=(ch.title||'').trim();
+  const body=(ch.body||'').trim();
+  const count=body.replace(/\\s/g,'').length;
+  const issues=[];
+  if(!title)issues.push('标题为空');
+  if(!body)issues.push('正文为空');
+  if(body&&count<500)issues.push('篇幅较短（少于500字，请确认是否完整）');
+  if(count>10000)issues.push('篇幅较长（超过10000字，可检查是否需要拆章）');
+  if(title){const key=title.toLowerCase();titleMap.set(key,(titleMap.get(key)||0)+1)}
+  const paragraphs=body.split(/\\n\\s*\\n/).map(x=>x.trim()).filter(Boolean);
+  const seen=new Set();let duplicate=0;
+  paragraphs.forEach(p=>{if(p.length>35){if(seen.has(p))duplicate++;seen.add(p)}});
+  if(duplicate)issues.push('存在 '+duplicate+' 段完全重复的长段落');
+  lines.push((i+1)+'. '+(title||'未命名章节')+'｜'+count+'字｜'+(issues.length?issues.join('；'):'未发现明显格式问题'));
+ });
+ const duplicates=[...titleMap.entries()].filter(x=>x[1]>1);
+ if(duplicates.length){lines.push('');lines.push('重复标题：'+duplicates.map(x=>x[0]+'（'+x[1]+'次）').join('、'))}
+ if(chapters.length&&!outlineItems.length){lines.push('');lines.push('提示：目前没有填写全书章节大纲。建议补充关键事件和结尾悬念。')}
+ lines.push('');
+ lines.push('说明：这是基础规则检查，不能判断人物动机、逻辑因果或剧情是否精彩；建议人工复核。');
+ $('checkReport').value=lines.join('\\n');
+};
+$('copyCheck').onclick=async()=>{
+ const v=$('checkReport').value;
+ if(!v){alert('请先运行章节质量检查。');return}
+ try{await navigator.clipboard.writeText(v);setStatus('检查报告已复制。')}
+ catch(e){$('checkReport').focus();$('checkReport').select();setStatus('请长按选中检查报告并复制。')}
 };
 $('alltxt').onclick=()=>{if(!chapters.length)return alert('请先导入章节');let out=chapters.map(c=>c.title+'\n\n'+c.body).join('\n\n\n');download(($('book').value||'小说')+'_整理稿.txt','\ufeff'+out)};
 $('alljson').onclick=()=>{persist(false);const backup={format:'novel-helper-backup',version:1,exportedAt:new Date().toISOString(),book:$('book').value,chapters,characters,outlineItems,settings:Object.fromEntries(settingIds.map(id=>[id,$(id).value]))};download(($('book').value||'小说')+'_完整作品备份.json',JSON.stringify(backup,null,2),'application/json;charset=utf-8')};
