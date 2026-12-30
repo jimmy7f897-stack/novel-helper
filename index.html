@@ -51,10 +51,10 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:10px}
 <div class="row" style="margin-top:10px"><div><label class="muted">章节起始编号</label><input id="start" type="number" min="1" value="1"></div><div><label class="muted">分章规则</label><select id="rule"><option value="auto">自动识别常见中文章节标题</option><option value="strict">仅识别“第X章”格式</option></select></div></div>
 </section>
 <section class="card">
-<div class="chaptertop"><h2 style="margin:0">③ 章节检查与编辑</h2><span class="tag" id="count">0 章</span></div>
+<div class="chaptertop"><h2 style="margin:0">③ 章节检查与编辑</h2><span class="tag" id="count">0 章</span></div><input id="filter" placeholder="搜索章节标题或正文…" style="margin:0 0 10px">
 <p class="muted">点开每章可修改标题和正文。确认无误后导出单章 TXT，或导出整本整理稿。</p>
 <div id="chapters"><p class="muted">尚未导入章节。</p></div>
-<div class="row" style="margin-top:12px"><button class="secondary" id="add">＋新增章节</button><button class="secondary" id="save">保存到本机</button></div>
+<div class="row" style="margin-top:12px"><button class="secondary" id="add">＋新增章节</button><button class="secondary" id="save">立即保存</button></div><p class="muted" id="autosave">自动保存：等待编辑</p>
 </section>
 <section class="card">
 <h2>④ 导出给番茄作家助手</h2>
@@ -66,9 +66,11 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:10px}
 <footer>小说全自动创作助手 · 本地处理测试版 0.1</footer>
 </main>
 <script>
-let chapters=[];
+let chapters=[];let saveTimer=null;let filterText='';
 const $=id=>document.getElementById(id);
 function setStatus(s){$('status').textContent=s}
+function persist(show=true){try{localStorage.setItem('novel-helper-v01',JSON.stringify({book:$('book').value,chapters}));$('autosave').textContent='自动保存：已保存到本机 '+new Date().toLocaleTimeString();if(show)setStatus('已保存到本机浏览器。建议定期导出 JSON 备份。')}catch(e){$('autosave').textContent='自动保存失败，请立即导出 JSON 备份。';if(show)setStatus('本机保存失败，请导出 JSON 备份。')}}
+function queueSave(){ $('autosave').textContent='自动保存：正在等待…';clearTimeout(saveTimer);saveTimer=setTimeout(()=>persist(false),700); }
 function decode(buf){try{return new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(e){try{return new TextDecoder('gb18030').decode(buf)}catch(e2){return new TextDecoder().decode(buf)}}}
 function isHeading(line,strict){
  const s=line.trim();
@@ -98,20 +100,21 @@ function parse(text){
   if(whole)found=[{title:'全文（未识别到章节标题）',body:whole}];
  }
  chapters=found.map((c,i)=>({title:c.title||('第'+(i+1)+'章'),body:c.body.trim()}));
- render();setStatus('解析完成：识别到 '+chapters.length+' 章。请检查章节边界和标题。');
+ render();queueSave();setStatus('解析完成：识别到 '+chapters.length+' 章。请检查章节边界和标题。');
 }
 function render(){
  $('count').textContent=chapters.length+' 章';
  const host=$('chapters');host.innerHTML='';
  if(!chapters.length){host.innerHTML='<p class="muted">尚未导入章节。</p>';return}
  chapters.forEach((c,i)=>{
+  if(filterText && !(c.title+' '+c.body).toLowerCase().includes(filterText))return;
   const el=document.createElement('div');el.className='chapter';
   const top=document.createElement('div');top.className='chaptertop';
   const strong=document.createElement('strong');strong.textContent=(i+1)+'. '+c.title;
-  const del=document.createElement('button');del.className='danger';del.textContent='删除';del.onclick=()=>{if(confirm('删除这一章？')){chapters.splice(i,1);render()}};
+  const del=document.createElement('button');del.className='danger';del.textContent='删除';del.onclick=()=>{if(confirm('确定删除这一章？此操作无法从本机自动保存中恢复。')){chapters.splice(i,1);render();queueSave()}};
   top.append(strong,del);el.append(top);
-  const title=document.createElement('input');title.value=c.title;title.setAttribute('aria-label','章节标题');title.style.marginTop='9px';title.oninput=()=>{chapters[i].title=title.value;strong.textContent=(i+1)+'. '+title.value};
-  const body=document.createElement('textarea');body.value=c.body;body.setAttribute('aria-label','章节正文');body.oninput=()=>chapters[i].body=body.value;
+  const title=document.createElement('input');title.value=c.title;title.setAttribute('aria-label','章节标题');title.style.marginTop='9px';title.oninput=()=>{chapters[i].title=title.value;strong.textContent=(i+1)+'. '+title.value;queueSave()};
+  const body=document.createElement('textarea');body.value=c.body;body.setAttribute('aria-label','章节正文');body.oninput=()=>{chapters[i].body=body.value;queueSave()};
   const meta=document.createElement('small');meta.textContent='约 '+c.body.replace(/\s/g,'').length+' 字';body.addEventListener('input',()=>meta.textContent='约 '+body.value.replace(/\s/g,'').length+' 字');
   el.append(title,body,meta);host.append(el);
  });
@@ -120,17 +123,20 @@ function download(name,content,type='text/plain;charset=utf-8'){
  const blob=new Blob([content],{type});const url=URL.createObjectURL(blob);
  const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
+$('filter').oninput=()=>{filterText=$('filter').value.trim().toLowerCase();render()};
+$('book').addEventListener('input',queueSave);
+$('start').addEventListener('change',queueSave);$('rule').addEventListener('change',queueSave);
 $('parse').onclick=async()=>{
  const f=$('file').files[0];if(!f){setStatus('请先选择一个 TXT 文件。');return}
  parse(decode(await f.arrayBuffer()));if(!$('book').value)$('book').value=f.name.replace(/\.txt$/i,'');
 };
 $('paste').onclick=()=>{$('pastebox').hidden=!$('pastebox').hidden};
 $('parseText').onclick=()=>parse($('raw').value);
-$('add').onclick=()=>{chapters.push({title:'第'+(chapters.length+1)+'章',body:''});render()};
-$('save').onclick=()=>{try{localStorage.setItem('novel-helper-v01',JSON.stringify({book:$('book').value,chapters}));setStatus('已保存到本机浏览器。建议同时导出备份。')}catch(e){setStatus('本机保存失败，请导出 JSON 备份。')}};
+$('add').onclick=()=>{chapters.push({title:'第'+(chapters.length+1)+'章',body:''});render();queueSave()};
+$('save').onclick=()=>persist(true);
 $('alltxt').onclick=()=>{if(!chapters.length)return alert('请先导入章节');let out=chapters.map(c=>c.title+'\n\n'+c.body).join('\n\n\n');download(($('book').value||'小说')+'_整理稿.txt','\ufeff'+out)};
 $('alljson').onclick=()=>{download(($('book').value||'小说')+'_章节备份.json',JSON.stringify({book:$('book').value,chapters},null,2),'application/json;charset=utf-8')};
-try{const old=JSON.parse(localStorage.getItem('novel-helper-v01')||'null');if(old){$('book').value=old.book||'';chapters=old.chapters||[];render();setStatus('已恢复上次本机保存的内容。')}}catch(e){}
+try{const old=JSON.parse(localStorage.getItem('novel-helper-v01')||'null');if(old){$('book').value=old.book||'';chapters=old.chapters||[];render();$('autosave').textContent='自动保存：已恢复本机上次保存的内容';setStatus('已恢复上次本机保存的内容。')}}catch(e){}
 </script>
 <script>
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
