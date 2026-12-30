@@ -32,6 +32,22 @@ textarea{min-height:150px;line-height:1.7;resize:vertical}.row{display:flex;gap:
 .status{font-size:13px;color:#166534;margin-top:8px;white-space:pre-wrap}
 hr{border:0;border-top:1px solid #edf0f5;margin:14px 0}
 footer{text-align:center;color:#94a3b8;font-size:11px;padding:10px}
+button,.filebtn{min-height:44px;touch-action:manipulation}
+input,textarea,select{font-size:16px}
+@media(max-width:520px){
+ body{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+ header{padding:20px 16px 16px}
+ main{padding:10px}
+ .card{padding:13px;margin:10px 0;border-radius:14px}
+ .row{gap:7px}
+ .row>*{min-width:calc(50% - 4px)}
+ .chaptertop{align-items:flex-start}
+ .chaptertop button{flex-shrink:0}
+ .chapter .row{display:flex;flex-wrap:wrap}
+ .chapter .row>*{flex:1 1 calc(50% - 7px);min-width:0}
+ .chapter textarea{min-height:140px}
+ textarea{min-height:130px}
+}
 </style>
 </head>
 <body>
@@ -113,14 +129,14 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:10px}
 <input id="backupFile" type="file" accept=".json,application/json">
 <button id="restoreBackup" class="secondary" style="margin-top:8px">导入并恢复备份</button>
 <div id="exportList" style="margin-top:12px"></div>
-<p class="muted">提示：iOS 浏览器会要求你确认下载或选择保存位置。导出文件可存入“文件”App。</p>
+<p class="muted">提示：备份提醒记录的是你点击导出操作的时间，不代表 iOS 已确认文件保存成功。请在“文件”App 中确认文件确实存在。建议每次重要写作后备份，并至少每 7 天备份一次。</p>
 </section>
 <footer>小说全自动创作助手 · 本地处理测试版 0.1</footer>
 </main>
 <script>
 let chapters=[];let characters=[];let outlineItems=[];let saveTimer=null;let filterText='';
 const $=id=>document.getElementById(id);
-const settingIds=['genre','premise','protagonist','world','outline','chapterNo','wordCount','contextCount','chapterPlan','promptOutput'];
+const settingIds=['start','rule','genre','premise','protagonist','world','outline','chapterNo','wordCount','contextCount','chapterPlan','promptOutput'];
 function setStatus(s){$('status').textContent=s}
 function persist(show=true){try{localStorage.setItem('novel-helper-v01',JSON.stringify({book:$('book').value,chapters,characters,outlineItems,settings:Object.fromEntries(settingIds.map(id=>[id,$(id).value]))}));$('autosave').textContent='自动保存：已保存到本机 '+new Date().toLocaleTimeString();if(show)setStatus('已保存到本机浏览器。建议定期导出 JSON 备份。')}catch(e){$('autosave').textContent='自动保存失败，请立即导出 JSON 备份。';if(show)setStatus('本机保存失败，请导出 JSON 备份。')}}
 function queueSave(){ $('autosave').textContent='自动保存：正在等待…';clearTimeout(saveTimer);saveTimer=setTimeout(()=>persist(false),700); }
@@ -212,7 +228,8 @@ settingIds.forEach(id=>$(id).addEventListener('input',queueSave));
 $('start').addEventListener('change',queueSave);$('rule').addEventListener('change',queueSave);
 $('parse').onclick=async()=>{
  const f=$('file').files[0];if(!f){setStatus('请先选择一个 TXT 文件。');return}
- parse(decode(await f.arrayBuffer()));if(!$('book').value)$('book').value=f.name.replace(/\.txt$/i,'');
+ if(!$('book').value)$('book').value=f.name.replace(/\.txt$/i,'');
+ parse(decode(await f.arrayBuffer()));queueSave();
 };
 $('paste').onclick=()=>{$('pastebox').hidden=!$('pastebox').hidden};
 $('parseText').onclick=()=>parse($('raw').value);
@@ -390,7 +407,7 @@ $('exportSubmitTxt').onclick=()=>{
 function updateBackupReminder(){
  const last=Number(localStorage.getItem('novel-helper-last-backup')||0);
  const box=$('backupReminder');
- if(!last){box.textContent='备份提醒：还没有记录到完整 JSON 备份。建议现在点击“导出完整作品备份 JSON”，并保存到 iPhone 的“文件”App。';return}
+ if(!last){box.textContent='备份提醒：还没有记录到完整 JSON 备份导出操作。建议现在点击“导出完整作品备份 JSON”，并确认将文件保存到 iPhone 的“文件”App。';return}
  const days=Math.floor((Date.now()-last)/86400000);
  const date=new Date(last).toLocaleString();
  if(days>=7)box.textContent='备份提醒：上次导出完整备份是 '+date+'，已过 '+days+' 天。建议现在重新导出一份 JSON 备份。';
