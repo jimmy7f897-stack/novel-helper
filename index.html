@@ -249,7 +249,7 @@ $('copyPrompt').onclick=async()=>{
 };
 $('runCheck').onclick=()=>{
  const lines=[];
- const totalChars=chapters.reduce((n,x)=>n+(x.body||'').replace(/\\s/g,'').length,0);
+ const totalChars=chapters.reduce((n,x)=>n+(x.body||'').replace(/\s/g,'').length,0);
  lines.push('小说检查报告');
  lines.push('作品：'+($('book').value.trim()||'未命名'));
  lines.push('章节：'+chapters.length+' 章｜正文约 '+totalChars+' 字');
@@ -259,14 +259,14 @@ $('runCheck').onclick=()=>{
  chapters.forEach((ch,i)=>{
   const title=(ch.title||'').trim();
   const body=(ch.body||'').trim();
-  const count=body.replace(/\\s/g,'').length;
+  const count=body.replace(/\s/g,'').length;
   const issues=[];
   if(!title)issues.push('标题为空');
   if(!body)issues.push('正文为空');
   if(body&&count<500)issues.push('篇幅较短（少于500字，请确认是否完整）');
   if(count>10000)issues.push('篇幅较长（超过10000字，可检查是否需要拆章）');
   if(title){const key=title.toLowerCase();titleMap.set(key,(titleMap.get(key)||0)+1)}
-  const paragraphs=body.split(/\\n\\s*\\n/).map(x=>x.trim()).filter(Boolean);
+  const paragraphs=body.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean);
   const seen=new Set();let duplicate=0;
   paragraphs.forEach(p=>{if(p.length>35){if(seen.has(p))duplicate++;seen.add(p)}});
   if(duplicate)issues.push('存在 '+duplicate+' 段完全重复的长段落');
@@ -277,7 +277,7 @@ $('runCheck').onclick=()=>{
  if(chapters.length&&!outlineItems.length){lines.push('');lines.push('提示：目前没有填写全书章节大纲。建议补充关键事件和结尾悬念。')}
  lines.push('');
  lines.push('说明：这是基础规则检查，不能判断人物动机、逻辑因果或剧情是否精彩；建议人工复核。');
- $('checkReport').value=lines.join('\\n');
+ $('checkReport').value=lines.join('\n');
 };
 $('copyCheck').onclick=async()=>{
  const v=$('checkReport').value;
