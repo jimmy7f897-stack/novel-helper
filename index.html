@@ -57,7 +57,21 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:10px}
 <div class="row" style="margin-top:12px"><button class="secondary" id="add">＋新增章节</button><button class="secondary" id="save">立即保存</button></div><p class="muted" id="autosave">自动保存：等待编辑</p>
 </section>
 <section class="card">
-<h2>④ 导出给番茄作家助手</h2>
+<h2>④ AI 小说创作工作台</h2>
+<p class="muted">填写故事核心设定，生成可直接交给 AI 的章节创作指令。设定会随作品保存在本机。</p>
+<label class="muted">小说类型</label><input id="genre" placeholder="例如：科幻末日、都市悬疑、古风言情">
+<label class="muted">故事核心设定</label><textarea id="premise" placeholder="说明故事世界、核心危机和最大悬念……"></textarea>
+<label class="muted">主角设定</label><textarea id="protagonist" placeholder="姓名、性格、能力、目标和弱点……"></textarea>
+<label class="muted">世界观与重要规则</label><textarea id="world" placeholder="时代背景、特殊规则、势力关系……"></textarea>
+<label class="muted">全书主线与剧情走向</label><textarea id="outline" placeholder="开端、关键转折、中段危机、高潮和结局方向……"></textarea>
+<div class="row"><div><label class="muted">本章编号</label><input id="chapterNo" type="number" min="1" value="1"></div><div><label class="muted">目标字数</label><select id="wordCount"><option value="2000">约 2000 字</option><option value="3000" selected>约 3000 字</option><option value="4000">约 4000 字</option><option value="5000">约 5000 字</option></select></div></div>
+<label class="muted">本章剧情要求</label><textarea id="chapterPlan" placeholder="本章发生什么？冲突是什么？结尾留下什么悬念？"></textarea>
+<div class="row" style="margin-top:10px"><button id="makePrompt">生成章节创作指令</button><button class="secondary" id="copyPrompt">复制指令</button></div>
+<label class="muted">生成的指令（可修改）</label><textarea id="promptOutput" placeholder="点击上方按钮生成指令……"></textarea>
+<p class="muted">复制指令交给 AI 写作工具生成正文，再把正文添加到下方章节编辑区。</p>
+</section>
+<section class="card">
+<h2>⑤ 导出给番茄作家助手</h2>
 <div class="notice">当前版本可以自动整理和导出章节，但不能在 iPhone 上未经番茄官方接口授权就自动登录、操作或写入番茄账号。导出后可在番茄作家助手中逐章导入/粘贴并保存草稿；不会自动发布。</div>
 <div class="row" style="margin-top:12px"><button id="alltxt">导出整本 TXT</button><button id="alljson" class="secondary">导出章节备份 JSON</button></div>
 <div id="exportList" style="margin-top:12px"></div>
@@ -68,8 +82,9 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:10px}
 <script>
 let chapters=[];let saveTimer=null;let filterText='';
 const $=id=>document.getElementById(id);
+const settingIds=['genre','premise','protagonist','world','outline','chapterNo','wordCount','chapterPlan'];
 function setStatus(s){$('status').textContent=s}
-function persist(show=true){try{localStorage.setItem('novel-helper-v01',JSON.stringify({book:$('book').value,chapters}));$('autosave').textContent='自动保存：已保存到本机 '+new Date().toLocaleTimeString();if(show)setStatus('已保存到本机浏览器。建议定期导出 JSON 备份。')}catch(e){$('autosave').textContent='自动保存失败，请立即导出 JSON 备份。';if(show)setStatus('本机保存失败，请导出 JSON 备份。')}}
+function persist(show=true){try{localStorage.setItem('novel-helper-v01',JSON.stringify({book:$('book').value,chapters,settings:Object.fromEntries(settingIds.map(id=>[id,$(id).value]))}));$('autosave').textContent='自动保存：已保存到本机 '+new Date().toLocaleTimeString();if(show)setStatus('已保存到本机浏览器。建议定期导出 JSON 备份。')}catch(e){$('autosave').textContent='自动保存失败，请立即导出 JSON 备份。';if(show)setStatus('本机保存失败，请导出 JSON 备份。')}}
 function queueSave(){ $('autosave').textContent='自动保存：正在等待…';clearTimeout(saveTimer);saveTimer=setTimeout(()=>persist(false),700); }
 function decode(buf){try{return new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch(e){try{return new TextDecoder('gb18030').decode(buf)}catch(e2){return new TextDecoder().decode(buf)}}}
 function isHeading(line,strict){
@@ -125,6 +140,7 @@ function download(name,content,type='text/plain;charset=utf-8'){
 }
 $('filter').oninput=()=>{filterText=$('filter').value.trim().toLowerCase();render()};
 $('book').addEventListener('input',queueSave);
+settingIds.forEach(id=>$(id).addEventListener('input',queueSave));
 $('start').addEventListener('change',queueSave);$('rule').addEventListener('change',queueSave);
 $('parse').onclick=async()=>{
  const f=$('file').files[0];if(!f){setStatus('请先选择一个 TXT 文件。');return}
@@ -134,9 +150,32 @@ $('paste').onclick=()=>{$('pastebox').hidden=!$('pastebox').hidden};
 $('parseText').onclick=()=>parse($('raw').value);
 $('add').onclick=()=>{chapters.push({title:'第'+(chapters.length+1)+'章',body:''});render();queueSave()};
 $('save').onclick=()=>persist(true);
+$('makePrompt').onclick=()=>{
+ const n=$('chapterNo').value||'1';
+ $('promptOutput').value=[
+ '你是一位专业的长篇小说作家，请严格依据以下设定创作正文。',
+ '作品名称：'+($('book').value||'暂未命名'),
+ '小说类型：'+($('genre').value||'请根据设定判断'),
+ '故事核心设定：'+($('premise').value||'待补充'),
+ '主角设定：'+($('protagonist').value||'待补充'),
+ '世界观与规则：'+($('world').value||'待补充'),
+ '全书主线：'+($('outline').value||'待补充'),
+ '本次任务：创作第'+n+'章，目标约'+$('wordCount').value+'字。',
+ '本章剧情要求：'+($('chapterPlan').value||'承接前文，推进主线并制造有效冲突'),
+ '写作要求：人物行为符合既定性格；情节因果清晰；场景具体、有画面感；对话自然；避免重复、注水和套路化表达；不要擅自改动既定设定；章节结尾留下推动阅读的悬念。',
+ '只输出章节标题和小说正文，不要解释创作过程。'
+ ].join('\n\n');
+ queueSave();
+};
+$('copyPrompt').onclick=async()=>{
+ const v=$('promptOutput').value;
+ if(!v){alert('请先生成创作指令。');return}
+ try{await navigator.clipboard.writeText(v);setStatus('创作指令已复制。')}
+ catch(e){$('promptOutput').focus();$('promptOutput').select();setStatus('请长按选中文本并复制。')}
+};
 $('alltxt').onclick=()=>{if(!chapters.length)return alert('请先导入章节');let out=chapters.map(c=>c.title+'\n\n'+c.body).join('\n\n\n');download(($('book').value||'小说')+'_整理稿.txt','\ufeff'+out)};
 $('alljson').onclick=()=>{download(($('book').value||'小说')+'_章节备份.json',JSON.stringify({book:$('book').value,chapters},null,2),'application/json;charset=utf-8')};
-try{const old=JSON.parse(localStorage.getItem('novel-helper-v01')||'null');if(old){$('book').value=old.book||'';chapters=old.chapters||[];render();$('autosave').textContent='自动保存：已恢复本机上次保存的内容';setStatus('已恢复上次本机保存的内容。')}}catch(e){}
+try{const old=JSON.parse(localStorage.getItem('novel-helper-v01')||'null');if(old){$('book').value=old.book||'';chapters=old.chapters||[];if(old.settings)settingIds.forEach(id=>{if(old.settings[id]!==undefined)$(id).value=old.settings[id]});render();$('autosave').textContent='自动保存：已恢复本机上次保存的内容';setStatus('已恢复上次本机保存的内容。')}}catch(e){}
 </script>
 <script>
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
