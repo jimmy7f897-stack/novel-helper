@@ -165,6 +165,14 @@ async function copyText(value,success){
  try{await navigator.clipboard.writeText(value);setStatus(success+'。切换到番茄作家助手即可粘贴。')}
  catch(e){const box=document.createElement('textarea');box.value=value;box.style.position='fixed';box.style.opacity='0';document.body.append(box);box.select();try{document.execCommand('copy');setStatus(success+'。')}catch(err){alert('自动复制未成功，请长按文本手动复制。')}box.remove()}
 }
+function moveChapter(index,delta){
+ const target=index+delta;
+ if(target<0||target>=chapters.length)return;
+ const item=chapters.splice(index,1)[0];
+ chapters.splice(target,0,item);
+ render();queueSave();
+ setStatus('章节顺序已调整：'+(target+1)+' / '+chapters.length+'。建议导出 JSON 备份。');
+}
 function render(){
  $('count').textContent=chapters.length+' 章';updateProgress();
  const host=$('chapters');host.innerHTML='';
@@ -182,10 +190,12 @@ function render(){
   const copyTitle=document.createElement('button');copyTitle.className='secondary';copyTitle.textContent='复制标题';copyTitle.onclick=()=>copyText(chapters[i].title,'章节标题已复制');
   const copyBody=document.createElement('button');copyBody.textContent='复制正文';copyBody.onclick=()=>copyText(chapters[i].body,'章节正文已复制');
   const copyBoth=document.createElement('button');copyBoth.className='secondary';copyBoth.textContent='复制本章';copyBoth.onclick=()=>copyText((chapters[i].title||'')+'\n\n'+(chapters[i].body||''),'本章标题和正文已复制');
+  const moveUp=document.createElement('button');moveUp.className='secondary';moveUp.textContent='↑ 上移';moveUp.disabled=i===0;moveUp.onclick=()=>moveChapter(i,-1);
+  const moveDown=document.createElement('button');moveDown.className='secondary';moveDown.textContent='↓ 下移';moveDown.disabled=i===chapters.length-1;moveDown.onclick=()=>moveChapter(i,1);
   const status=document.createElement('select');status.setAttribute('aria-label','投稿状态');
   ['未处理','已粘贴','已存草稿','已发布'].forEach(s=>{const o=document.createElement('option');o.value=s;o.textContent='投稿状态：'+s;status.append(o)});
   status.value=c.submitStatus||'未处理';status.onchange=()=>{chapters[i].submitStatus=status.value;updateProgress();queueSave()};
-  actions.append(copyTitle,copyBody,copyBoth,status);
+  actions.append(copyTitle,copyBody,copyBoth,moveUp,moveDown,status);
   const meta=document.createElement('small');meta.textContent='约 '+c.body.replace(/\s/g,'').length+' 字';body.addEventListener('input',()=>meta.textContent='约 '+body.value.replace(/\s/g,'').length+' 字');
   el.append(title,body,meta,actions);host.append(el);
  });
