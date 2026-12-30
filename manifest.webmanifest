@@ -1,7 +1,7 @@
 {
-  "name": "小说全自动创作助手",
+  "name": "小说创作与投稿整理助手",
   "short_name": "小说助手",
-  "description": "整本小说导入、自动分章、章节编辑与本地备份",
+  "description": "小说章节编辑、创作指令、投稿整理与本地备份",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
