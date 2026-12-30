@@ -274,12 +274,16 @@ function renderCharacters(){
  characters.forEach((c,i)=>{
   const card=document.createElement('div');card.className='chapter';
   const top=document.createElement('div');top.className='chaptertop';
-  const name=document.createElement('strong');name.textContent=c.name+' · '+(c.role||'未填写身份');
+  const name=document.createElement('strong');name.textContent=(c.name||'未命名人物')+' · '+(c.role||'未填写身份');
   const del=document.createElement('button');del.className='danger';del.textContent='删除';del.onclick=()=>{if(confirm('删除人物档案？')){characters.splice(i,1);renderCharacters();queueSave()}};
   top.append(name,del);card.append(top);
-  const profile=document.createElement('p');profile.className='muted';profile.textContent=c.profile||'未填写人物设定';
-  const relation=document.createElement('p');relation.className='muted';relation.textContent='人物关系：'+(c.relation||'未填写');
-  card.append(profile,relation);host.append(card);
+  [['人物姓名','name',c.name,'input'],['人物身份','role',c.role,'input'],['性格、目标与能力','profile',c.profile,'textarea'],['人物关系','relation',c.relation,'input']].forEach(([label,key,value,type])=>{
+   const caption=document.createElement('label');caption.className='muted';caption.textContent=label;caption.style.display='block';caption.style.marginTop='9px';
+   const field=document.createElement(type);field.value=value||'';field.setAttribute('aria-label',label);if(type==='textarea')field.style.minHeight='90px';
+   field.oninput=()=>{characters[i][key]=field.value;if(key==='name'||key==='role')name.textContent=(characters[i].name||'未命名人物')+' · '+(characters[i].role||'未填写身份');queueSave()};
+   card.append(caption,field);
+  });
+  host.append(card);
  });
 }
 function renderOutline(){
@@ -288,12 +292,16 @@ function renderOutline(){
  outlineItems.forEach((b,i)=>{
   const card=document.createElement('div');card.className='chapter';
   const top=document.createElement('div');top.className='chaptertop';
-  const title=document.createElement('strong');title.textContent='第'+b.no+'章 '+(b.title||'未命名');
+  const title=document.createElement('strong');title.textContent='第'+(b.no||'?')+'章 '+(b.title||'未命名');
   const del=document.createElement('button');del.className='danger';del.textContent='删除';del.onclick=()=>{if(confirm('删除这条大纲？')){outlineItems.splice(i,1);renderOutline();queueSave()}};
   top.append(title,del);card.append(top);
-  const detail=document.createElement('p');detail.className='muted';detail.textContent=b.detail||'未填写剧情';
-  const hook=document.createElement('p');hook.className='muted';hook.textContent='结尾钩子：'+(b.hook||'未填写');
-  card.append(detail,hook);host.append(card);
+  [['章节编号','no',b.no,'input'],['章节标题','title',b.title,'input'],['关键事件与冲突','detail',b.detail,'textarea'],['结尾悬念 / 下一章钩子','hook',b.hook,'input']].forEach(([label,key,value,type])=>{
+   const caption=document.createElement('label');caption.className='muted';caption.textContent=label;caption.style.display='block';caption.style.marginTop='9px';
+   const field=document.createElement(type);field.value=value||'';field.setAttribute('aria-label',label);if(type==='textarea')field.style.minHeight='90px';
+   field.oninput=()=>{outlineItems[i][key]=field.value;if(key==='no'||key==='title')title.textContent='第'+(outlineItems[i].no||'?')+'章 '+(outlineItems[i].title||'未命名');queueSave()};
+   card.append(caption,field);
+  });
+  host.append(card);
  });
 }
 $('addCharacter').onclick=()=>{
@@ -459,18 +467,37 @@ $('restoreBackup').onclick=async()=>{
  try{
   const data=JSON.parse(await file.text());
   if(!data||!Array.isArray(data.chapters))throw new Error('备份格式不正确或缺少章节数据');
-  chapters=data.chapters.map(x=>({title:String(x.title||''),body:String(x.body||''),submitStatus:['未处理','已粘贴','已存草稿','已发布'].includes(x.submitStatus)?x.submitStatus:'未处理'}));
-  characters=Array.isArray(data.characters)?data.characters:[];
-  outlineItems=Array.isArray(data.outlineItems)?data.outlineItems:[];
-  $('book').value=String(data.book||'');
-  if(data.settings)settingIds.forEach(id=>{if(data.settings[id]!==undefined)$(id).value=String(data.settings[id])});
+  if(data.chapters.length>10000)throw new Error('章节数量超过安全上限');
+  if(data.characters!==undefined&&!Array.isArray(data.characters))throw new Error('人物档案数据格式不正确');
+  if(data.outlineItems!==undefined&&!Array.isArray(data.outlineItems))throw new Error('章节大纲数据格式不正确');
+  if((data.characters||[]).length>2000||(data.outlineItems||[]).length>10000)throw new Error('人物或大纲数量超过安全上限');
+  const cleanText=(v,max,label)=>{if(v===undefined||v===null)return '';if(typeof v!=='string'&&typeof v!=='number')throw new Error(label+'字段格式不正确');const value=String(v);if(value.length>max)throw new Error(label+'内容过长');return value};
+  const nextChapters=data.chapters.map((x,i)=>{if(!x||typeof x!=='object'||Array.isArray(x))throw new Error('第'+(i+1)+'章数据格式不正确');return {title:cleanText(x.title,200,'章节标题'),body:cleanText(x.body,200000,'章节正文'),submitStatus:['未处理','已粘贴','已存草稿','已发布'].includes(x.submitStatus)?x.submitStatus:'未处理'}});
+  const nextCharacters=(data.characters||[]).map((x,i)=>{if(!x||typeof x!=='object'||Array.isArray(x))throw new Error('第'+(i+1)+'个人物数据格式不正确');return {name:cleanText(x.name,100,'人物姓名'),role:cleanText(x.role,100,'人物身份'),profile:cleanText(x.profile,5000,'人物设定'),relation:cleanText(x.relation,2000,'人物关系')}});
+  const nextOutline=(data.outlineItems||[]).map((x,i)=>{if(!x||typeof x!=='object'||Array.isArray(x))throw new Error('第'+(i+1)+'条大纲数据格式不正确');return {no:cleanText(x.no,20,'大纲章节编号'),title:cleanText(x.title,200,'大纲标题'),detail:cleanText(x.detail,5000,'大纲剧情'),hook:cleanText(x.hook,2000,'大纲钩子')}});
+  const nextBook=cleanText(data.book,200,'作品名称');
+  const nextSettings=data.settings&&typeof data.settings==='object'&&!Array.isArray(data.settings)?data.settings:{};
+  const cleanSettings={};settingIds.forEach(id=>{if(nextSettings[id]!==undefined)cleanSettings[id]=cleanText(nextSettings[id],20000,'设置项')});
+  chapters=nextChapters;characters=nextCharacters;outlineItems=nextOutline;$('book').value=nextBook;
+  settingIds.forEach(id=>{if(cleanSettings[id]!==undefined)$(id).value=cleanSettings[id]});
   render();renderCharacters();renderOutline();persist(false);
-  setStatus('备份恢复成功：'+chapters.length+' 章、'+characters.length+' 个人物、'+outlineItems.length+' 条大纲。');
-  alert('备份恢复成功！');
+  setStatus('备份恢复成功：'+chapters.length+' 章、'+characters.length+' 个人物、'+outlineItems.length+' 条大纲。');alert('备份恢复成功！');
  }catch(e){alert('恢复失败：'+e.message)}
 };
+
 updateBackupReminder();
-try{const old=JSON.parse(localStorage.getItem('novel-helper-v01')||'null');if(old){$('book').value=old.book||'';chapters=(old.chapters||[]).map(x=>({...x,submitStatus:['未处理','已粘贴','已存草稿','已发布'].includes(x.submitStatus)?x.submitStatus:'未处理'}));characters=old.characters||[];outlineItems=old.outlineItems||[];renderCharacters();renderOutline();if(old.settings)settingIds.forEach(id=>{if(old.settings[id]!==undefined)$(id).value=old.settings[id]});render();$('autosave').textContent='自动保存：已恢复本机上次保存的内容';setStatus('已恢复上次本机保存的内容。')}}catch(e){}
+try{
+ const old=JSON.parse(localStorage.getItem('novel-helper-v01')||'null');
+ if(old){
+  const cleanLocal=(v,max)=>typeof v==='string'?v.slice(0,max):'';
+  $('book').value=cleanLocal(old.book,200);
+  chapters=Array.isArray(old.chapters)?old.chapters.slice(0,10000).filter(x=>x&&typeof x==='object'&&!Array.isArray(x)).map(x=>({title:cleanLocal(x.title,200),body:cleanLocal(x.body,200000),submitStatus:['未处理','已粘贴','已存草稿','已发布'].includes(x.submitStatus)?x.submitStatus:'未处理'})):[];
+  characters=Array.isArray(old.characters)?old.characters.slice(0,2000).filter(x=>x&&typeof x==='object'&&!Array.isArray(x)).map(x=>({name:cleanLocal(x.name,100),role:cleanLocal(x.role,100),profile:cleanLocal(x.profile,5000),relation:cleanLocal(x.relation,2000)})):[];
+  outlineItems=Array.isArray(old.outlineItems)?old.outlineItems.slice(0,10000).filter(x=>x&&typeof x==='object'&&!Array.isArray(x)).map(x=>({no:cleanLocal(x.no,20),title:cleanLocal(x.title,200),detail:cleanLocal(x.detail,5000),hook:cleanLocal(x.hook,2000)})):[];
+  if(old.settings&&typeof old.settings==='object'&&!Array.isArray(old.settings))settingIds.forEach(id=>{if(typeof old.settings[id]==='string'||typeof old.settings[id]==='number')$(id).value=String(old.settings[id]).slice(0,20000)});
+  renderCharacters();renderOutline();render();$('autosave').textContent='自动保存：已恢复本机上次保存的内容';setStatus('已恢复上次本机保存的内容。');
+ }
+}catch(e){$('autosave').textContent='本机数据读取失败，请尝试导入之前的 JSON 备份。';}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){clearTimeout(saveTimer);persist(false)}});
 window.addEventListener('pagehide',()=>{clearTimeout(saveTimer);persist(false)});
 </script>
