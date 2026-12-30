@@ -83,6 +83,7 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:10px}
 <label class="muted">世界观与重要规则</label><textarea id="world" placeholder="时代背景、特殊规则、势力关系……"></textarea>
 <label class="muted">全书主线与剧情走向</label><textarea id="outline" placeholder="开端、关键转折、中段危机、高潮和结局方向……"></textarea>
 <div class="row"><div><label class="muted">本章编号</label><input id="chapterNo" type="number" min="1" value="1"></div><div><label class="muted">目标字数</label><select id="wordCount"><option value="2000">约 2000 字</option><option value="3000" selected>约 3000 字</option><option value="4000">约 4000 字</option><option value="5000">约 5000 字</option></select></div></div>
+<label class="muted">续写时参考前面几章</label><select id="contextCount"><option value="0">不带入前文</option><option value="1">最近 1 章</option><option value="2" selected>最近 2 章（推荐）</option><option value="3">最近 3 章</option></select><p class="muted">自动截取前面章节末尾内容加入创作指令，帮助 AI 接续人物状态、事件和悬念；内容只在本机处理。</p>
 <label class="muted">本章剧情要求</label><textarea id="chapterPlan" placeholder="本章发生什么？冲突是什么？结尾留下什么悬念？"></textarea>
 <div class="row" style="margin-top:10px"><button id="makePrompt">生成章节创作指令</button><button class="secondary" id="copyPrompt">复制指令</button></div>
 <label class="muted">生成的指令（可修改）</label><textarea id="promptOutput" placeholder="点击上方按钮生成指令……"></textarea>
@@ -118,7 +119,7 @@ footer{text-align:center;color:#94a3b8;font-size:11px;padding:10px}
 <script>
 let chapters=[];let characters=[];let outlineItems=[];let saveTimer=null;let filterText='';
 const $=id=>document.getElementById(id);
-const settingIds=['genre','premise','protagonist','world','outline','chapterNo','wordCount','chapterPlan','promptOutput'];
+const settingIds=['genre','premise','protagonist','world','outline','chapterNo','wordCount','contextCount','chapterPlan','promptOutput'];
 function setStatus(s){$('status').textContent=s}
 function persist(show=true){try{localStorage.setItem('novel-helper-v01',JSON.stringify({book:$('book').value,chapters,characters,outlineItems,settings:Object.fromEntries(settingIds.map(id=>[id,$(id).value]))}));$('autosave').textContent='自动保存：已保存到本机 '+new Date().toLocaleTimeString();if(show)setStatus('已保存到本机浏览器。建议定期导出 JSON 备份。')}catch(e){$('autosave').textContent='自动保存失败，请立即导出 JSON 备份。';if(show)setStatus('本机保存失败，请导出 JSON 备份。')}}
 function queueSave(){ $('autosave').textContent='自动保存：正在等待…';clearTimeout(saveTimer);saveTimer=setTimeout(()=>persist(false),700); }
@@ -254,15 +255,22 @@ $('addCharacter').onclick=()=>{
 $('addBeat').onclick=()=>{
  const no=$('beatNo').value||String(outlineItems.length+1);
  const title=$('beatTitle').value.trim();
- const detail=$('beatDetail').value.trim();
- if(!title&&!detail){alert('请填写章节标题或关键事件。');return}
- outlineItems.push({no,title,detail,hook:$('beatHook').value.trim()});
- $('beatNo').value=String(Number(no)+1);
- ['beatTitle','beatDetail','beatHook'].forEach(id=>$(id).value='');
- renderOutline();queueSave();
-};
-$('makePrompt').onclick=()=>{
+ const d$('makePrompt').onclick=()=>{
  const n=$('chapterNo').value||'1';
+ const contextLimit=Math.max(0,Math.min(3,Number($('contextCount').value)||0));
+ const targetNo=Number(n)||1;
+ const numbered=chapters.map((ch,index)=>({ch,index,match:(ch.title||'').match(/^第\s*([0-9０-９]+)\s*章/)}));
+ let previous=[];
+ if(numbered.some(x=>x.match)){
+  previous=numbered.filter(x=>x.match&&Number(x.match[1].replace(/[０-９]/g,d=>String(d.charCodeAt(0)-0xFF10)))<targetNo)
+    .sort((a,b)=>Number(a.match[1])-Number(b.match[1])).slice(-contextLimit);
+ }else{
+  previous=numbered.filter(x=>x.index<Math.max(0,targetNo-1)).slice(-contextLimit);
+ }
+ const contextText=previous.map(x=>{
+  const body=(x.ch.body||'').trim();
+  return (x.ch.title||('前文第'+(x.index+1)+'章'))+'：\n'+(body.length>1400?'……'+body.slice(-1400):body);
+ }).filter(x=>x.trim()).join('\n\n');
  $('promptOutput').value=[
  '你是一位专业的长篇小说作家，请严格依据以下设定创作正文。',
  '作品名称：'+($('book').value||'暂未命名'),
@@ -273,7 +281,15 @@ $('makePrompt').onclick=()=>{
  '世界观与规则：'+($('world').value||'待补充'),
  '全书主线：'+($('outline').value||'待补充'),
  '本次任务：创作第'+n+'章，目标约'+$('wordCount').value+'字。',
+ '前文衔接参考（仅用于保持连续性，不得机械重复）：\n'+(contextText||'没有选择或找到可用的前文内容。'),
  '本章剧情要求：'+($('chapterPlan').value||'承接前文，推进主线并制造有效冲突'),
+ '已规划的大纲：'+(outlineItems.length?outlineItems.map(b=>'第'+b.no+'章 '+b.title+'：'+b.detail+'；结尾：'+b.hook).join('\n'):'暂无大纲，请合理规划'),
+ '写作要求：先核对前文人物状态、时间地点、未解决事件和物品归属；人物行为符合既定性格；情节因果清晰；不得推翻已发生事实；场景具体、有画面感；对话自然；避免重复、注水和套路化表达；不要擅自改动既定设定；章节结尾留下推动阅读的悬念。',
+ '只输出章节标题和小说正文，不要解释创作过程。'
+ ].join('\n\n');
+ queueSave();
+};
+').value||'承接前文，推进主线并制造有效冲突'),
  '已规划的大纲：'+(outlineItems.length?outlineItems.map(b=>'第'+b.no+'章 '+b.title+'：'+b.detail+'；结尾：'+b.hook).join('\n'):'暂无大纲，请合理规划'),
  '写作要求：人物行为符合既定性格；情节因果清晰；场景具体、有画面感；对话自然；避免重复、注水和套路化表达；不要擅自改动既定设定；章节结尾留下推动阅读的悬念。',
  '只输出章节标题和小说正文，不要解释创作过程。'
