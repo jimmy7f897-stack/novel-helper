@@ -261,11 +261,13 @@ $('addBeat').onclick=()=>{
  const targetNo=Number(n)||1;
  const numbered=chapters.map((ch,index)=>({ch,index,match:(ch.title||'').match(/^第\s*([0-9０-９]+)\s*章/)}));
  let previous=[];
- if(numbered.some(x=>x.match)){
-  previous=numbered.filter(x=>x.match&&Number(x.match[1].replace(/[０-９]/g,d=>String(d.charCodeAt(0)-0xFF10)))<targetNo)
-    .sort((a,b)=>Number(a.match[1])-Number(b.match[1])).slice(-contextLimit);
- }else{
-  previous=numbered.filter(x=>x.index<Math.max(0,targetNo-1)).slice(-contextLimit);
+ if(contextLimit>0){
+  if(numbered.some(x=>x.match)){
+   previous=numbered.filter(x=>x.match&&Number(x.match[1].replace(/[０-９]/g,d=>String(d.charCodeAt(0)-0xFF10)))<targetNo)
+     .sort((a,b)=>Number(a.match[1])-Number(b.match[1])).slice(-contextLimit);
+  }else{
+   previous=numbered.filter(x=>x.index<Math.max(0,targetNo-1)).slice(-contextLimit);
+  }
  }
  const contextText=previous.map(x=>{
   const body=(x.ch.body||'').trim();
